@@ -118,6 +118,72 @@ void main() {
       });
     });
 
+    group('toSessionState', () {
+      test('성공 결과를 세션 스냅샷으로 변환한다', () {
+        final user = KAuthUser(id: '1', provider: AuthProvider.kakao);
+        final expiresAt = DateTime.now().add(const Duration(hours: 1));
+        final savedAt = DateTime(2026, 1, 1);
+        final result = AuthResult.success(
+          provider: AuthProvider.kakao,
+          user: user,
+          accessToken: 'access',
+          refreshToken: 'refresh',
+          idToken: 'id-token',
+          expiresAt: expiresAt,
+        );
+
+        final session = result.toSessionState(
+          serverToken: 'server-token',
+          savedAt: savedAt,
+        );
+
+        expect(session, isNotNull);
+        expect(session!.provider, AuthProvider.kakao);
+        expect(session.user, user);
+        expect(session.accessToken, 'access');
+        expect(session.refreshToken, 'refresh');
+        expect(session.idToken, 'id-token');
+        expect(session.expiresAt, expiresAt);
+        expect(session.serverToken, 'server-token');
+        expect(session.savedAt, savedAt);
+        expect(session.hasServerToken, true);
+        expect(session.isExpired, false);
+      });
+
+      test('실패 결과는 세션 스냅샷으로 변환하지 않는다', () {
+        final result = AuthResult.failure(
+          provider: AuthProvider.kakao,
+          errorMessage: '로그인 실패',
+        );
+
+        expect(result.toSessionState(), isNull);
+      });
+    });
+
+    group('KAuthSessionState', () {
+      test('JSON 직렬화가 동작한다', () {
+        final user = KAuthUser(id: '1', provider: AuthProvider.google);
+        final session = KAuthSessionState(
+          provider: AuthProvider.google,
+          user: user,
+          accessToken: 'access',
+          serverToken: 'server-token',
+          expiresAt: DateTime(2026, 1, 1),
+          savedAt: DateTime(2025, 12, 31),
+        );
+
+        final restored = KAuthSessionState.fromJson(session.toJson());
+
+        expect(restored.provider, AuthProvider.google);
+        expect(restored.user.id, '1');
+        expect(restored.accessToken, 'access');
+        expect(restored.serverToken, 'server-token');
+        expect(restored.hasServerToken, true);
+        expect(restored.expiresAt, DateTime(2026, 1, 1));
+        expect(restored.savedAt, DateTime(2025, 12, 31));
+      });
+    });
+
     group('toString', () {
       test('성공 결과에서 올바른 형식을 반환한다', () {
         final user = KAuthUser(id: '123', provider: AuthProvider.kakao);

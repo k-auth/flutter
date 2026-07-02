@@ -3,6 +3,105 @@ import 'k_auth_failure.dart';
 import '../errors/k_auth_error.dart';
 import '../utils/token_utils.dart';
 
+/// 현재 앱에서 사용할 수 있는 로그인 세션 상태
+///
+/// [AuthResult]는 로그인 시점의 결과이고, [KAuthSessionState]는 앱이 현재
+/// 사용 중인 사용자, Provider 토큰, 서버 토큰을 한 번에 다루기 위한 읽기 전용
+/// 스냅샷입니다.
+class KAuthSessionState {
+  /// 로그인한 Provider 타입
+  final AuthProvider provider;
+
+  /// 표준화된 사용자 정보
+  final KAuthUser user;
+
+  /// 액세스 토큰
+  final String? accessToken;
+
+  /// 리프레시 토큰
+  final String? refreshToken;
+
+  /// ID 토큰 (OIDC)
+  final String? idToken;
+
+  /// 토큰 만료 시간
+  final DateTime? expiresAt;
+
+  /// 백엔드에서 받은 서버 토큰 (JWT 등)
+  final String? serverToken;
+
+  /// 세션이 저장된 시간
+  final DateTime? savedAt;
+
+  const KAuthSessionState({
+    required this.provider,
+    required this.user,
+    this.accessToken,
+    this.refreshToken,
+    this.idToken,
+    this.expiresAt,
+    this.serverToken,
+    this.savedAt,
+  });
+
+  /// 서버 토큰 보유 여부
+  bool get hasServerToken => serverToken != null && serverToken!.isNotEmpty;
+
+  /// Provider 토큰 만료 여부
+  bool get isExpired => TokenUtils.isExpired(expiresAt);
+
+  /// Provider 토큰 만료까지 남은 시간
+  Duration? get timeUntilExpiry {
+    if (expiresAt == null) return null;
+    return TokenUtils.timeUntilExpiry(expiresAt);
+  }
+
+  /// Provider 토큰이 곧 만료되는지 확인
+  bool isExpiringSoon([Duration threshold = const Duration(minutes: 5)]) =>
+      TokenUtils.isExpiringSoon(expiresAt, threshold);
+
+  /// JSON으로 변환
+  Map<String, dynamic> toJson() => {
+        'provider': provider.name,
+        'user': user.toJson(),
+        if (accessToken != null) 'accessToken': accessToken,
+        if (refreshToken != null) 'refreshToken': refreshToken,
+        if (idToken != null) 'idToken': idToken,
+        if (expiresAt != null) 'expiresAt': expiresAt!.toIso8601String(),
+        if (serverToken != null) 'serverToken': serverToken,
+        if (savedAt != null) 'savedAt': savedAt!.toIso8601String(),
+      };
+
+  /// JSON에서 생성
+  factory KAuthSessionState.fromJson(Map<String, dynamic> json) {
+    final user = KAuthUser.fromJson(json['user'] as Map<String, dynamic>);
+    final provider = AuthProvider.values.firstWhere(
+      (p) => p.name == json['provider'],
+      orElse: () => user.provider,
+    );
+
+    return KAuthSessionState(
+      provider: provider,
+      user: user,
+      accessToken: json['accessToken'] as String?,
+      refreshToken: json['refreshToken'] as String?,
+      idToken: json['idToken'] as String?,
+      expiresAt: json['expiresAt'] != null
+          ? DateTime.parse(json['expiresAt'] as String)
+          : null,
+      serverToken: json['serverToken'] as String?,
+      savedAt: json['savedAt'] != null
+          ? DateTime.parse(json['savedAt'] as String)
+          : null,
+    );
+  }
+
+  @override
+  String toString() =>
+      'KAuthSessionState(provider: ${provider.name}, user: ${user.id}, '
+      'hasServerToken: $hasServerToken)';
+}
+
 /// 소셜 로그인 결과를 나타내는 클래스
 ///
 /// [KAuth.signIn] 메서드의 반환값으로, 로그인 성공/실패 정보와
@@ -178,6 +277,27 @@ class AuthResult {
   Duration? get timeUntilExpiry {
     if (expiresAt == null) return null;
     return TokenUtils.timeUntilExpiry(expiresAt);
+  }
+
+  /// 성공 결과를 현재 세션 스냅샷으로 변환
+  ///
+  /// 실패 결과이거나 사용자 정보가 없으면 `null`을 반환합니다.
+  KAuthSessionState? toSessionState({
+    String? serverToken,
+    DateTime? savedAt,
+  }) {
+    if (!success || user == null) return null;
+
+    return KAuthSessionState(
+      provider: provider,
+      user: user!,
+      accessToken: accessToken,
+      refreshToken: refreshToken,
+      idToken: idToken,
+      expiresAt: expiresAt,
+      serverToken: serverToken,
+      savedAt: savedAt,
+    );
   }
 
   /// JSON으로 변환

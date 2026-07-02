@@ -160,6 +160,15 @@ KAuthBuilder(
 `authStateChanges`는 구독 직후 현재 로그인 상태를 먼저 방출하므로,
 자동 로그인 복원 상태도 별도 `initialUser` 없이 바로 반영됩니다.
 
+서버 토큰까지 함께 필요하면 세션 스냅샷을 사용하세요.
+
+```dart
+final session = kAuth.currentSession;
+if (session?.hasServerToken == true) {
+  api.setBearerToken(session!.serverToken!);
+}
+```
+
 ### 4. UI 버튼
 
 ```dart

@@ -395,6 +395,13 @@ class KAuth with WidgetsBindingObserver {
   /// [onSignIn] 콜백의 반환값이 저장됩니다.
   String? get serverToken => _serverToken;
 
+  /// 현재 로그인 세션 스냅샷
+  ///
+  /// 로그인된 사용자가 없으면 `null`입니다. 사용자, Provider 토큰,
+  /// [onSignIn]에서 받은 서버 토큰을 한 번에 확인할 수 있습니다.
+  KAuthSessionState? get currentSession =>
+      _lastResult?.toSessionState(serverToken: _serverToken);
+
   /// 토큰 만료 시간
   DateTime? get expiresAt => _lastResult?.expiresAt;
 
@@ -431,6 +438,24 @@ class KAuth with WidgetsBindingObserver {
           controller.add(currentUser);
           final subscription = _authStateController.stream.listen(
             controller.add,
+            onError: controller.addError,
+            onDone: controller.close,
+          );
+          controller.onCancel = subscription.cancel;
+        },
+        isBroadcast: true,
+      );
+
+  /// 로그인 세션 변화 스트림
+  ///
+  /// 구독하면 현재 세션을 먼저 방출한 뒤 로그인/로그아웃/토큰 갱신 시
+  /// 변경된 세션 스냅샷이 이어서 방출됩니다.
+  Stream<KAuthSessionState?> get sessionChanges =>
+      Stream<KAuthSessionState?>.multi(
+        (controller) {
+          controller.add(currentSession);
+          final subscription = _authStateController.stream.listen(
+            (_) => controller.add(currentSession),
             onError: controller.addError,
             onDone: controller.close,
           );
