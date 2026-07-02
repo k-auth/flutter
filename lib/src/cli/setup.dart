@@ -1,5 +1,103 @@
 import 'dart:io';
 
+/// Platforms supported by `dart run k_auth setup`.
+const kAuthSetupSupportedPlatforms = {'android', 'ios'};
+
+/// Providers supported by `dart run k_auth setup`.
+const kAuthSetupSupportedProviders = {'kakao', 'naver', 'google', 'apple'};
+
+/// Providers previewed when setup is run without explicit provider options.
+const kAuthSetupDefaultProviders = {'kakao', 'naver', 'google'};
+
+/// Parses setup CLI arguments into runner options.
+KAuthSetupOptions parseKAuthSetupOptions(List<String> args) {
+  final isApply = args.contains('--apply');
+
+  return KAuthSetupOptions(
+    mode: isApply ? KAuthSetupMode.apply : KAuthSetupMode.dryRun,
+    platforms: _parseSetupPlatforms(_readOption(args, const ['--platform'])),
+    providers: _parseSetupProviders(args, apply: isApply),
+    kakaoAppKey: _readOption(args, const ['--kakao-app-key']),
+    naverClientId: _readOption(args, const ['--naver-client-id']),
+    naverClientSecret: _readOption(args, const ['--naver-client-secret']),
+    naverAppName: _readOption(args, const ['--naver-app-name']),
+    naverUrlScheme: _readOption(args, const ['--naver-url-scheme']),
+    googleReversedClientId: _readOption(args, const [
+      '--google-reversed-client-id',
+      '--google-ios-url-scheme',
+      '--google-ios-scheme',
+    ]),
+  );
+}
+
+Set<String> _parseSetupPlatforms(String? value) {
+  final normalized = value?.trim().toLowerCase();
+  if (normalized == null || normalized == 'all') {
+    return kAuthSetupSupportedPlatforms;
+  }
+  return _parseCsvOption(normalized);
+}
+
+Set<String> _parseSetupProviders(List<String> args, {required bool apply}) {
+  final providersValue = _readOption(args, const ['--providers', '--provider']);
+  if (providersValue != null) {
+    return _parseCsvOption(providersValue);
+  }
+  return _defaultSetupProviders(args, apply: apply);
+}
+
+Set<String> _defaultSetupProviders(List<String> args, {required bool apply}) {
+  if (!apply) return kAuthSetupDefaultProviders;
+
+  final providers = <String>{};
+  if (_readOption(args, const ['--kakao-app-key']) != null) {
+    providers.add('kakao');
+  }
+  if (_readOption(args, const ['--naver-client-id']) != null ||
+      _readOption(args, const ['--naver-client-secret']) != null ||
+      _readOption(args, const ['--naver-app-name']) != null ||
+      _readOption(args, const ['--naver-url-scheme']) != null) {
+    providers.add('naver');
+  }
+  if (_readOption(args, const [
+        '--google-reversed-client-id',
+        '--google-ios-url-scheme',
+        '--google-ios-scheme',
+      ]) !=
+      null) {
+    providers.add('google');
+  }
+  return providers;
+}
+
+Set<String> _parseCsvOption(String value) {
+  return value
+      .split(',')
+      .map((p) => p.trim().toLowerCase())
+      .where((p) => p.isNotEmpty)
+      .toSet();
+}
+
+String _joinOptionValues(Iterable<String> values) {
+  return values.join(', ');
+}
+
+String? _readOption(List<String> args, List<String> names) {
+  for (var i = 0; i < args.length; i++) {
+    final arg = args[i];
+
+    for (final name in names) {
+      if (arg == name && i + 1 < args.length && !args[i + 1].startsWith('--')) {
+        return args[i + 1];
+      }
+      if (arg.startsWith('$name=')) {
+        return arg.substring(name.length + 1);
+      }
+    }
+  }
+  return null;
+}
+
 /// Platform setup mode.
 enum KAuthSetupMode {
   /// Report planned changes without writing files.
@@ -130,8 +228,10 @@ class KAuthSetupResult {
   /// Whether setup still has manual confirmation steps.
   bool get hasManual => changes.any((c) => c.status == KAuthSetupStatus.manual);
 
-  /// Whether every automated action is either configured or applied/pending.
-  bool get ok => changes.every((c) => c.status != KAuthSetupStatus.skipped);
+  /// Whether setup produced at least one non-skipped action.
+  bool get ok =>
+      changes.isNotEmpty &&
+      changes.every((c) => c.status != KAuthSetupStatus.skipped);
 
   /// JSON representation for automation.
   Map<String, Object?> toJson() => {
@@ -166,15 +266,48 @@ class KAuthSetupRunner {
       ]);
     }
 
+    final optionIssues = <KAuthSetupChange>[];
+    if (options.platforms.isEmpty) {
+      optionIssues.add(const KAuthSetupChange(
+        category: '옵션',
+        message: '설정할 platform이 지정되지 않았습니다',
+        status: KAuthSetupStatus.skipped,
+        hint: '--platform android, ios 또는 all을 전달하세요.',
+      ));
+    }
     if (options.providers.isEmpty) {
-      return const KAuthSetupResult([
-        KAuthSetupChange(
-          category: '옵션',
-          message: '설정할 Provider가 지정되지 않았습니다',
-          status: KAuthSetupStatus.skipped,
-          hint: '--providers kakao,naver,google 또는 provider별 키 옵션을 전달하세요.',
-        ),
-      ]);
+      optionIssues.add(const KAuthSetupChange(
+        category: '옵션',
+        message: '설정할 Provider가 지정되지 않았습니다',
+        status: KAuthSetupStatus.skipped,
+        hint: '--providers kakao,naver,google,apple 또는 provider별 키 옵션을 전달하세요.',
+      ));
+    }
+
+    final unsupportedPlatforms =
+        options.platforms.difference(kAuthSetupSupportedPlatforms);
+    if (unsupportedPlatforms.isNotEmpty) {
+      optionIssues.add(KAuthSetupChange(
+        category: '옵션',
+        message: '지원하지 않는 platform: ${_joinOptionValues(unsupportedPlatforms)}',
+        status: KAuthSetupStatus.skipped,
+        hint: '지원되는 platform: android, ios, all',
+      ));
+    }
+
+    final unsupportedProviders =
+        options.providers.difference(kAuthSetupSupportedProviders);
+    if (unsupportedProviders.isNotEmpty) {
+      optionIssues.add(KAuthSetupChange(
+        category: '옵션',
+        message: '지원하지 않는 Provider: ${_joinOptionValues(unsupportedProviders)}',
+        status: KAuthSetupStatus.skipped,
+        hint: '지원되는 Provider: kakao, naver, google, apple',
+      ));
+    }
+
+    if (optionIssues.isNotEmpty) {
+      return KAuthSetupResult(optionIssues);
     }
 
     if (options.includesPlatform('android')) {
@@ -202,6 +335,15 @@ class KAuthSetupRunner {
       if (options.includesProvider('apple')) {
         _setupAppleIos(changes);
       }
+    }
+
+    if (changes.isEmpty) {
+      changes.add(const KAuthSetupChange(
+        category: '옵션',
+        message: '요청한 platform/provider 조합에 설정 항목이 없습니다',
+        status: KAuthSetupStatus.skipped,
+        hint: '예: Apple 설정은 iOS에서만 확인할 수 있습니다.',
+      ));
     }
 
     return KAuthSetupResult(changes);

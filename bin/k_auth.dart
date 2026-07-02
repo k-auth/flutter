@@ -52,7 +52,7 @@ void main(List<String> args) {
 // ═══════════════════════════════════════════════════════════════════════════
 
 void _runSetup(List<String> args, {bool jsonOutput = false}) {
-  final options = _parseSetupOptions(args);
+  final options = parseKAuthSetupOptions(args);
   final result = KAuthSetupRunner().run(options);
 
   if (jsonOutput) {
@@ -108,82 +108,6 @@ void _runSetup(List<String> args, {bool jsonOutput = false}) {
     print('  $_yellow!$_reset  일부 항목은 추가 값 또는 수동 설정이 필요합니다');
   }
   print('');
-}
-
-KAuthSetupOptions _parseSetupOptions(List<String> args) {
-  final isApply = args.contains('--apply');
-  final platform = _readOption(args, const ['--platform']);
-  final platforms = switch (platform) {
-    null || 'all' => const {'android', 'ios'},
-    'android' => const {'android'},
-    'ios' => const {'ios'},
-    _ => const {'android', 'ios'},
-  };
-
-  final providersValue = _readOption(args, const ['--providers', '--provider']);
-  final providers = providersValue == null
-      ? _defaultSetupProviders(args, apply: isApply)
-      : providersValue
-          .split(',')
-          .map((p) => p.trim().toLowerCase())
-          .where((p) => p.isNotEmpty)
-          .toSet();
-
-  return KAuthSetupOptions(
-    mode: isApply ? KAuthSetupMode.apply : KAuthSetupMode.dryRun,
-    platforms: platforms,
-    providers: providers,
-    kakaoAppKey: _readOption(args, const ['--kakao-app-key']),
-    naverClientId: _readOption(args, const ['--naver-client-id']),
-    naverClientSecret: _readOption(args, const ['--naver-client-secret']),
-    naverAppName: _readOption(args, const ['--naver-app-name']),
-    naverUrlScheme: _readOption(args, const ['--naver-url-scheme']),
-    googleReversedClientId: _readOption(args, const [
-      '--google-reversed-client-id',
-      '--google-ios-url-scheme',
-      '--google-ios-scheme',
-    ]),
-  );
-}
-
-Set<String> _defaultSetupProviders(List<String> args, {required bool apply}) {
-  if (!apply) return const {'kakao', 'naver', 'google'};
-
-  final providers = <String>{};
-  if (_readOption(args, const ['--kakao-app-key']) != null) {
-    providers.add('kakao');
-  }
-  if (_readOption(args, const ['--naver-client-id']) != null ||
-      _readOption(args, const ['--naver-client-secret']) != null ||
-      _readOption(args, const ['--naver-app-name']) != null ||
-      _readOption(args, const ['--naver-url-scheme']) != null) {
-    providers.add('naver');
-  }
-  if (_readOption(args, const [
-        '--google-reversed-client-id',
-        '--google-ios-url-scheme',
-        '--google-ios-scheme',
-      ]) !=
-      null) {
-    providers.add('google');
-  }
-  return providers;
-}
-
-String? _readOption(List<String> args, List<String> names) {
-  for (var i = 0; i < args.length; i++) {
-    final arg = args[i];
-
-    for (final name in names) {
-      if (arg == name && i + 1 < args.length && !args[i + 1].startsWith('--')) {
-        return args[i + 1];
-      }
-      if (arg.startsWith('$name=')) {
-        return arg.substring(name.length + 1);
-      }
-    }
-  }
-  return null;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -620,7 +544,7 @@ void _printHelp() {
     --dry-run
     --apply
     --platform android|ios|all
-    --providers kakao,naver,google
+    --providers kakao,naver,google,apple
     --kakao-app-key YOUR_NATIVE_APP_KEY
     --naver-client-id YOUR_CLIENT_ID
     --naver-client-secret YOUR_CLIENT_SECRET

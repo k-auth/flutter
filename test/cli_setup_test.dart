@@ -4,6 +4,30 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:k_auth/src/cli/setup.dart';
 
 void main() {
+  group('parseKAuthSetupOptions', () {
+    test('잘못된 platform 값을 all로 바꾸지 않는다', () {
+      final options = parseKAuthSetupOptions(const [
+        '--platform',
+        'andorid',
+        '--providers',
+        'kakao',
+        '--kakao-app-key',
+        '123456',
+      ]);
+
+      expect(options.platforms, {'andorid'});
+      expect(options.providers, {'kakao'});
+    });
+
+    test('provider 목록을 정규화한다', () {
+      final options = parseKAuthSetupOptions(const [
+        '--providers=KAKAO, naver,google',
+      ]);
+
+      expect(options.providers, {'kakao', 'naver', 'google'});
+    });
+  });
+
   group('KAuthSetupRunner', () {
     late Directory project;
 
@@ -59,6 +83,56 @@ void main() {
       expect(result.changed, false);
       expect(result.changes.single.category, '옵션');
       expect(manifest.readAsStringSync(), before);
+    });
+
+    test('지원하지 않는 platform은 파일을 수정하지 않고 실패로 반환한다', () {
+      final manifest =
+          _file(project, 'android/app/src/main/AndroidManifest.xml');
+      final before = manifest.readAsStringSync();
+
+      final result = KAuthSetupRunner(root: project).run(
+        const KAuthSetupOptions(
+          mode: KAuthSetupMode.apply,
+          platforms: {'andorid'},
+          providers: {'kakao'},
+          kakaoAppKey: '123456',
+        ),
+      );
+
+      expect(result.ok, false);
+      expect(result.changed, false);
+      expect(result.changes.single.message, contains('지원하지 않는 platform'));
+      expect(manifest.readAsStringSync(), before);
+    });
+
+    test('지원하지 않는 Provider는 빈 성공 결과로 처리하지 않는다', () {
+      final manifest =
+          _file(project, 'android/app/src/main/AndroidManifest.xml');
+      final before = manifest.readAsStringSync();
+
+      final result = KAuthSetupRunner(root: project).run(
+        const KAuthSetupOptions(
+          mode: KAuthSetupMode.apply,
+          providers: {'nope'},
+        ),
+      );
+
+      expect(result.ok, false);
+      expect(result.changed, false);
+      expect(result.changes.single.message, contains('지원하지 않는 Provider'));
+      expect(manifest.readAsStringSync(), before);
+    });
+
+    test('설정 항목이 없는 platform/provider 조합은 성공으로 처리하지 않는다', () {
+      final result = KAuthSetupRunner(root: project).run(
+        const KAuthSetupOptions(
+          platforms: {'android'},
+          providers: {'apple'},
+        ),
+      );
+
+      expect(result.ok, false);
+      expect(result.changes.single.message, contains('설정 항목이 없습니다'));
     });
 
     test('카카오 Android/iOS 설정을 적용하고 중복 적용하지 않는다', () {
