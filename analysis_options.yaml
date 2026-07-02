@@ -3,10 +3,6 @@ include: package:flutter_lints/flutter.yaml
 # Additional information about this file can be found at
 # https://dart.dev/guides/language/analysis-options
 
-analyzer:
-  exclude:
-    - bin/**
-
 linter:
   rules:
     # example, widgetbook 코드에서 허용
