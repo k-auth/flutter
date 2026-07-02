@@ -2,6 +2,9 @@
 widgetbook/
 build/
 coverage/
+.claude/
+.vscode/
+CLAUDE.md
 
 # 생성된 API 문서 (pub.dev가 자동 생성)
-doc/
+doc/api/

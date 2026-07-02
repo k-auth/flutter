@@ -2,7 +2,17 @@
 
 K-Auth를 사용하기 위한 iOS/Android 플랫폼별 설정 가이드입니다.
 
-> **팁**: `dart run k_auth` 명령어로 현재 설정 상태를 확인하고 누락된 설정을 찾을 수 있습니다.
+> **팁**: 먼저 `dart run k_auth`로 현재 설정 상태를 확인하세요. 자동 수정 가능한 항목은 `dart run k_auth setup --dry-run`으로 미리보고 `dart run k_auth setup --apply`로 적용할 수 있습니다.
+
+```bash
+dart run k_auth setup --dry-run \
+  --providers kakao,naver \
+  --kakao-app-key YOUR_NATIVE_APP_KEY \
+  --naver-client-id YOUR_CLIENT_ID \
+  --naver-client-secret YOUR_CLIENT_SECRET \
+  --naver-app-name YOUR_APP_NAME \
+  --naver-url-scheme YOUR_URL_SCHEME
+```
 
 ## 목차
 

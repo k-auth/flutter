@@ -1,6 +1,6 @@
 # K-Auth Flutter
 
-한국 앱을 위한 소셜 로그인 SDK (v0.8.0). 카카오, 네이버, 구글, 애플 로그인을 통합 API로 제공.
+한국 앱을 위한 소셜 로그인 SDK (v0.8.5). 카카오, 네이버, 구글, 애플 로그인을 통합 API로 제공.
 
 ## 요구사항
 
@@ -15,6 +15,8 @@
 
 ```bash
 dart run k_auth          # 설정 진단 (기본)
+dart run k_auth setup --dry-run  # 자동 설정 미리보기
+dart run k_auth setup --apply    # 자동 설정 적용
 dart run k_auth help     # 도움말
 ```
 

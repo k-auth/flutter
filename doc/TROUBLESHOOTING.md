@@ -19,10 +19,12 @@ K-Auth 사용 시 발생할 수 있는 문제와 해결 방법입니다.
 
 **원인**: SDK가 초기화되지 않음
 
-**해결**: `kAuth.initialize()` 호출 확인
+**해결**: `KAuth.init()` 또는 `kAuth.initialize()` 호출 확인
 
 ```dart
-await kAuth.initialize();  // 로그인 전 필수
+final kAuth = await KAuth.init(
+  kakao: KakaoConfig(appKey: 'YOUR_NATIVE_APP_KEY'),
+);
 ```
 
 ### 설정 확인 방법
@@ -38,6 +40,12 @@ CLI로 진단:
 
 ```bash
 dart run k_auth
+```
+
+자동 수정 가능한 설정 미리보기:
+
+```bash
+dart run k_auth setup --dry-run
 ```
 
 ---

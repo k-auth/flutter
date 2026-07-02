@@ -19,7 +19,7 @@ k_auth를 Dio, Riverpod 등 인기 있는 Flutter 패키지와 함께 사용하�
 ```yaml
 dependencies:
   dio: ^5.4.0
-  k_auth: ^0.5.6
+  k_auth: ^0.8.5
 ```
 
 ### AuthInterceptor 구현
@@ -175,7 +175,7 @@ KAuth를 Riverpod Provider로 래핑하여 선언적으로 인증 상태를 관�
 ```yaml
 dependencies:
   flutter_riverpod: ^2.4.0
-  k_auth: ^0.5.6
+  k_auth: ^0.8.5
 ```
 
 ### Provider 정의
