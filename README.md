@@ -79,6 +79,26 @@ dart run k_auth
 
 현재 프로젝트의 설정 상태를 확인하고, 누락된 설정이 있으면 해결 방법을 안내합니다.
 
+자동 수정 가능한 Android/iOS 설정은 먼저 미리보기로 확인한 뒤 적용할 수 있습니다.
+
+```bash
+dart run k_auth setup --dry-run \
+  --providers kakao,naver \
+  --kakao-app-key YOUR_NATIVE_APP_KEY \
+  --naver-client-id YOUR_CLIENT_ID \
+  --naver-client-secret YOUR_CLIENT_SECRET \
+  --naver-app-name YOUR_APP_NAME \
+  --naver-url-scheme YOUR_URL_SCHEME
+
+dart run k_auth setup --apply \
+  --providers kakao,naver \
+  --kakao-app-key YOUR_NATIVE_APP_KEY \
+  --naver-client-id YOUR_CLIENT_ID \
+  --naver-client-secret YOUR_CLIENT_SECRET \
+  --naver-app-name YOUR_APP_NAME \
+  --naver-url-scheme YOUR_URL_SCHEME
+```
+
 ---
 
 ## 빠른 시작

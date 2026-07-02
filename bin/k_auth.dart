@@ -7,6 +7,8 @@ library;
 import 'dart:convert' as convert;
 import 'dart:io';
 
+import 'package:k_auth/src/cli/setup.dart';
+
 // ═══════════════════════════════════════════════════════════════════════════
 // ANSI Colors
 // ═══════════════════════════════════════════════════════════════════════════
@@ -30,6 +32,8 @@ void main(List<String> args) {
   switch (cmd) {
     case 'doctor' || 'check' || '':
       _runDoctor(jsonOutput: jsonOutput);
+    case 'setup':
+      _runSetup(args.skip(1).toList(), jsonOutput: jsonOutput);
     case 'help' || '--help' || '-h':
       _printHelp();
     case 'version' || '--version' || '-v':
@@ -41,6 +45,145 @@ void main(List<String> args) {
       print('');
       exit(1);
   }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Setup
+// ═══════════════════════════════════════════════════════════════════════════
+
+void _runSetup(List<String> args, {bool jsonOutput = false}) {
+  final options = _parseSetupOptions(args);
+  final result = KAuthSetupRunner().run(options);
+
+  if (jsonOutput) {
+    stdout.writeln(convert.jsonEncode(result.toJson()));
+    return;
+  }
+
+  final isApply = options.mode == KAuthSetupMode.apply;
+
+  print('');
+  print('  $_bold$_cyan K-Auth$_reset 자동 설정 ${isApply ? '적용' : '미리보기'}');
+  print('');
+
+  for (final change in result.changes) {
+    final icon = switch (change.status) {
+      KAuthSetupStatus.pending => '$_yellow•$_reset',
+      KAuthSetupStatus.applied => '$_green✓$_reset',
+      KAuthSetupStatus.alreadyConfigured => '$_green✓$_reset',
+      KAuthSetupStatus.manual => '$_yellow!$_reset',
+      KAuthSetupStatus.skipped => '$_yellow!$_reset',
+    };
+    final status = switch (change.status) {
+      KAuthSetupStatus.pending => '적용 예정',
+      KAuthSetupStatus.applied => '적용됨',
+      KAuthSetupStatus.alreadyConfigured => '이미 설정됨',
+      KAuthSetupStatus.manual => '수동 확인',
+      KAuthSetupStatus.skipped => '건너뜀',
+    };
+
+    print('  $icon ${change.category} - ${change.message}');
+    print(
+        '     $_dim$status${change.path != null ? ' · ${change.path}' : ''}$_reset');
+    if (change.hint != null) {
+      print('     $_dim${change.hint}$_reset');
+    }
+    print('');
+  }
+
+  print('  ─────────────────────────────────────────');
+  if (!isApply && result.hasPending) {
+    print('  $_yellow•$_reset  위 변경을 적용하려면 --apply를 붙여 실행하세요');
+  } else if (isApply && result.changed) {
+    print('  $_green✓$_reset  설정 파일을 수정했습니다');
+    print('     $_dim변경 내용은 git diff로 확인하세요$_reset');
+    if (result.hasManual) {
+      print('     $_dim수동 확인 항목도 함께 확인하세요$_reset');
+    }
+  } else if (result.hasManual) {
+    print('  $_yellow!$_reset  일부 항목은 수동 확인이 필요합니다');
+  } else if (result.ok) {
+    print('  $_green✓$_reset  자동 설정 가능한 항목이 이미 완료되었습니다');
+  } else {
+    print('  $_yellow!$_reset  일부 항목은 추가 값 또는 수동 설정이 필요합니다');
+  }
+  print('');
+}
+
+KAuthSetupOptions _parseSetupOptions(List<String> args) {
+  final isApply = args.contains('--apply');
+  final platform = _readOption(args, const ['--platform']);
+  final platforms = switch (platform) {
+    null || 'all' => const {'android', 'ios'},
+    'android' => const {'android'},
+    'ios' => const {'ios'},
+    _ => const {'android', 'ios'},
+  };
+
+  final providersValue = _readOption(args, const ['--providers', '--provider']);
+  final providers = providersValue == null
+      ? _defaultSetupProviders(args, apply: isApply)
+      : providersValue
+          .split(',')
+          .map((p) => p.trim().toLowerCase())
+          .where((p) => p.isNotEmpty)
+          .toSet();
+
+  return KAuthSetupOptions(
+    mode: isApply ? KAuthSetupMode.apply : KAuthSetupMode.dryRun,
+    platforms: platforms,
+    providers: providers,
+    kakaoAppKey: _readOption(args, const ['--kakao-app-key']),
+    naverClientId: _readOption(args, const ['--naver-client-id']),
+    naverClientSecret: _readOption(args, const ['--naver-client-secret']),
+    naverAppName: _readOption(args, const ['--naver-app-name']),
+    naverUrlScheme: _readOption(args, const ['--naver-url-scheme']),
+    googleReversedClientId: _readOption(args, const [
+      '--google-reversed-client-id',
+      '--google-ios-url-scheme',
+      '--google-ios-scheme',
+    ]),
+  );
+}
+
+Set<String> _defaultSetupProviders(List<String> args, {required bool apply}) {
+  if (!apply) return const {'kakao', 'naver', 'google'};
+
+  final providers = <String>{};
+  if (_readOption(args, const ['--kakao-app-key']) != null) {
+    providers.add('kakao');
+  }
+  if (_readOption(args, const ['--naver-client-id']) != null ||
+      _readOption(args, const ['--naver-client-secret']) != null ||
+      _readOption(args, const ['--naver-app-name']) != null ||
+      _readOption(args, const ['--naver-url-scheme']) != null) {
+    providers.add('naver');
+  }
+  if (_readOption(args, const [
+        '--google-reversed-client-id',
+        '--google-ios-url-scheme',
+        '--google-ios-scheme',
+      ]) !=
+      null) {
+    providers.add('google');
+  }
+  return providers;
+}
+
+String? _readOption(List<String> args, List<String> names) {
+  for (var i = 0; i < args.length; i++) {
+    final arg = args[i];
+
+    for (final name in names) {
+      if (arg == name && i + 1 < args.length && !args[i + 1].startsWith('--')) {
+        return args[i + 1];
+      }
+      if (arg.startsWith('$name=')) {
+        return arg.substring(name.length + 1);
+      }
+    }
+  }
+  return null;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -467,8 +610,23 @@ void _printHelp() {
     ${_cyan}doctor$_reset    현재 설정 상태 확인 $_dim(기본)$_reset
     ${_cyan}doctor --json$_reset
               AI/자동화용 JSON 진단 출력
+    ${_cyan}setup$_reset     Android/iOS 설정 변경 미리보기
+    ${_cyan}setup --apply$_reset
+              안전하게 자동 수정 가능한 설정 적용
     ${_cyan}help$_reset      이 도움말 보기
     ${_cyan}version$_reset   버전 확인
+
+  ${_bold}setup 옵션$_reset
+    --dry-run
+    --apply
+    --platform android|ios|all
+    --providers kakao,naver,google
+    --kakao-app-key YOUR_NATIVE_APP_KEY
+    --naver-client-id YOUR_CLIENT_ID
+    --naver-client-secret YOUR_CLIENT_SECRET
+    --naver-app-name YOUR_APP_NAME
+    --naver-url-scheme YOUR_URL_SCHEME
+    --google-reversed-client-id YOUR_REVERSED_CLIENT_ID
 
   $_bold문제가 있나요?$_reset
     $_dim→ https://github.com/user/k-auth/issues$_reset
