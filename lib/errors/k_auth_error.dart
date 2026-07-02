@@ -133,6 +133,7 @@ class ErrorCodes {
   // ============================================
   static const String userCancelled = 'USER_CANCELLED';
   static const String loginFailed = 'LOGIN_FAILED';
+  static const String signInCallbackFailed = 'SIGN_IN_CALLBACK_FAILED';
   static const String signOutFailed = 'SIGN_OUT_FAILED';
   static const String unlinkFailed = 'UNLINK_FAILED';
   static const String tokenExpired = 'TOKEN_EXPIRED';
@@ -243,6 +244,11 @@ class ErrorCodes {
       message: '로그인에 실패했습니다.',
       hint: '네트워크 연결 상태와 설정을 확인해주세요.',
       docs: '$_docsBase트러블슈팅',
+    ),
+    signInCallbackFailed: ErrorInfo(
+      message: '서버 세션 생성에 실패했습니다.',
+      hint: 'onSignIn 콜백에서 서버 로그인/JWT 발급 로직을 확인해주세요.',
+      docs: '$_docsBase백엔드-연동',
     ),
     signOutFailed: ErrorInfo(
       message: '로그아웃에 실패했습니다.',

@@ -4,6 +4,7 @@
 /// K-Auth CLI - 설정 진단 도구
 library;
 
+import 'dart:convert' as convert;
 import 'dart:io';
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -24,10 +25,11 @@ const _cyan = '\x1B[36m';
 
 void main(List<String> args) {
   final cmd = args.isEmpty ? 'doctor' : args[0];
+  final jsonOutput = args.contains('--json');
 
   switch (cmd) {
     case 'doctor' || 'check' || '':
-      _runDoctor();
+      _runDoctor(jsonOutput: jsonOutput);
     case 'help' || '--help' || '-h':
       _printHelp();
     case 'version' || '--version' || '-v':
@@ -45,13 +47,30 @@ void main(List<String> args) {
 // Doctor
 // ═══════════════════════════════════════════════════════════════════════════
 
-void _runDoctor() {
-  print('');
-  print('  $_bold$_cyan K-Auth$_reset 설정 진단');
-  print('');
+void _runDoctor({bool jsonOutput = false}) {
+  if (!jsonOutput) {
+    print('');
+    print('  $_bold$_cyan K-Auth$_reset 설정 진단');
+    print('');
+  }
 
   // 프로젝트 확인
   if (!File('pubspec.yaml').existsSync()) {
+    if (jsonOutput) {
+      stdout.writeln(convert.jsonEncode({
+        'ok': false,
+        'checks': const [],
+        'issues': [
+          {
+            'category': '프로젝트',
+            'name': 'pubspec.yaml',
+            'ok': false,
+            'message': 'Flutter 프로젝트 폴더에서 실행해주세요',
+          }
+        ],
+      }));
+      exit(1);
+    }
     print('  $_red✗$_reset  Flutter 프로젝트 폴더에서 실행해주세요');
     print('');
     print('     ${_dim}cd your_flutter_project$_reset');
@@ -95,7 +114,7 @@ void _runDoctor() {
   }
 
   // 결과 출력
-  _printResults(results);
+  _printResults(results, jsonOutput: jsonOutput);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -132,7 +151,7 @@ List<_CheckResult> _checkKakao(String? android, String? ios) {
   // Android
   if (android != null) {
     final hasKakao = android.contains('kakao') &&
-        android.contains('AuthCodeHandlerActivity');
+        android.contains('AuthCodeCustomTabsActivity');
 
     results.add(_CheckResult(
       category: '카카오',
@@ -146,7 +165,7 @@ List<_CheckResult> _checkKakao(String? android, String? ios) {
               how: '<application> 태그 안에 아래 코드를 붙여넣기',
               code: '''
 <activity
-    android:name="com.kakao.sdk.flutter.AuthCodeHandlerActivity"
+    android:name="com.kakao.sdk.flutter.AuthCodeCustomTabsActivity"
     android:exported="true">
     <intent-filter>
         <action android:name="android.intent.action.VIEW" />
@@ -342,7 +361,17 @@ List<_CheckResult> _checkApple(String? ios) {
 // Output
 // ═══════════════════════════════════════════════════════════════════════════
 
-void _printResults(List<_CheckResult> results) {
+void _printResults(List<_CheckResult> results, {bool jsonOutput = false}) {
+  if (jsonOutput) {
+    final issues = results.where((r) => !r.ok).toList();
+    stdout.writeln(convert.jsonEncode({
+      'ok': issues.isEmpty,
+      'checks': results.map((r) => r.toJson()).toList(),
+      'issues': issues.map((r) => r.toJson()).toList(),
+    }));
+    return;
+  }
+
   final grouped = <String, List<_CheckResult>>{};
   for (final r in results) {
     grouped.putIfAbsent(r.category, () => []).add(r);
@@ -436,6 +465,8 @@ void _printHelp() {
 
   $_bold명령어$_reset
     ${_cyan}doctor$_reset    현재 설정 상태 확인 $_dim(기본)$_reset
+    ${_cyan}doctor --json$_reset
+              AI/자동화용 JSON 진단 출력
     ${_cyan}help$_reset      이 도움말 보기
     ${_cyan}version$_reset   버전 확인
 
@@ -486,6 +517,14 @@ class _Guide {
     this.code,
     this.tip,
   });
+
+  Map<String, Object?> toJson() => {
+        'what': what,
+        if (where != null) 'where': where,
+        'how': how,
+        if (code != null) 'code': code,
+        if (tip != null) 'tip': tip,
+      };
 }
 
 class _CheckResult {
@@ -500,4 +539,11 @@ class _CheckResult {
     required this.ok,
     this.guide,
   });
+
+  Map<String, Object?> toJson() => {
+        'category': category,
+        'name': name,
+        'ok': ok,
+        if (guide != null) 'guide': guide!.toJson(),
+      };
 }

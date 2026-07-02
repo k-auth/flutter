@@ -323,7 +323,18 @@ class MockKAuth {
   String? get serverToken => _serverToken;
 
   /// 인증 상태 변화 스트림
-  Stream<KAuthUser?> get authStateChanges => _authStateController.stream;
+  Stream<KAuthUser?> get authStateChanges => Stream<KAuthUser?>.multi(
+        (controller) {
+          controller.add(_currentUser);
+          final subscription = _authStateController.stream.listen(
+            controller.add,
+            onError: controller.addError,
+            onDone: controller.close,
+          );
+          controller.onCancel = subscription.cancel;
+        },
+        isBroadcast: true,
+      );
 
   /// 설정된 Provider 목록
   List<AuthProvider> get configuredProviders => mockConfiguredProviders;

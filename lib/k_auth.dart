@@ -222,6 +222,12 @@ class KAuth with WidgetsBindingObserver {
   /// 자동 로그인을 위해 세션을 저장/복원합니다.
   final KAuthSessionStorage? storage;
 
+  /// 세션 복원 안전 정책
+  ///
+  /// 저장된 세션을 앱 시작 시 자동 복원할 때 만료, 저장 기간,
+  /// 서버 세션 필요 여부 등을 판단합니다.
+  final KAuthSessionPolicy sessionPolicy;
+
   /// 토큰 자동 갱신 여부
   ///
   /// true이면 앱이 포그라운드로 돌아올 때 토큰 상태를 확인하고
@@ -263,6 +269,7 @@ class KAuth with WidgetsBindingObserver {
     this.onSignIn,
     this.onSignOut,
     this.storage,
+    this.sessionPolicy = KAuthSessionPolicy.defaults,
     this.autoRefresh = false,
   });
 
@@ -319,6 +326,7 @@ class KAuth with WidgetsBindingObserver {
     bool autoRestore = true,
     bool autoRefresh = true,
     bool validateOnInitialize = true,
+    KAuthSessionPolicy sessionPolicy = KAuthSessionPolicy.defaults,
   }) async {
     // config가 있으면 그대로 사용, 없으면 개별 설정으로 생성
     final effectiveConfig = config ??
@@ -335,6 +343,7 @@ class KAuth with WidgetsBindingObserver {
       onSignIn: onSignIn,
       onSignOut: onSignOut,
       storage: SecureSessionStorage(),
+      sessionPolicy: sessionPolicy,
       autoRefresh: autoRefresh,
     );
 
@@ -405,7 +414,8 @@ class KAuth with WidgetsBindingObserver {
 
   /// 인증 상태 변화 스트림
   ///
-  /// 로그인/로그아웃 시 사용자 정보가 변경됩니다.
+  /// 구독하면 현재 사용자 상태를 먼저 방출한 뒤 로그인/로그아웃 시
+  /// 변경된 사용자 정보가 이어서 방출됩니다.
   ///
   /// ```dart
   /// kAuth.authStateChanges.listen((user) {
@@ -416,7 +426,18 @@ class KAuth with WidgetsBindingObserver {
   ///   }
   /// });
   /// ```
-  Stream<KAuthUser?> get authStateChanges => _authStateController.stream;
+  Stream<KAuthUser?> get authStateChanges => Stream<KAuthUser?>.multi(
+        (controller) {
+          controller.add(currentUser);
+          final subscription = _authStateController.stream.listen(
+            controller.add,
+            onError: controller.addError,
+            onDone: controller.close,
+          );
+          controller.onCancel = subscription.cancel;
+        },
+        isBroadcast: true,
+      );
 
   /// 설정된 Provider 목록
   late final List<AuthProvider> configuredProviders = [
@@ -632,9 +653,14 @@ class KAuth with WidgetsBindingObserver {
 
       final session = KAuthSession.decode(encoded);
 
-      // 만료된 세션 처리
-      if (session.isExpired) {
-        KAuthLogger.debug('세션 만료됨, 삭제');
+      // 세션 복원 정책 적용
+      final decision = sessionPolicy.evaluate(session);
+      if (!decision.allowed) {
+        KAuthLogger.debug(
+          '세션 복원 거부, 삭제',
+          provider: session.provider.name,
+          data: {'reason': decision.reason},
+        );
         await storage!.delete(_sessionKey);
         return false;
       }
@@ -798,10 +824,8 @@ class KAuth with WidgetsBindingObserver {
       stopwatch.stop();
 
       if (result.success && result.user != null) {
-        _lastResult = result;
-        _emitAuthState(result.user);
-
         // 로그인 콜백 호출
+        String? serverToken;
         if (onSignIn != null) {
           try {
             final tokens = AuthTokens(
@@ -811,21 +835,40 @@ class KAuth with WidgetsBindingObserver {
               expiresAt: result.expiresAt,
             );
 
-            _serverToken = await onSignIn!(provider, tokens, result.user!);
+            serverToken = await onSignIn!(provider, tokens, result.user!);
 
             KAuthLogger.debug(
               '로그인 콜백 완료',
               provider: provider.name,
-              data: {'hasServerToken': _serverToken != null},
+              data: {'hasServerToken': serverToken != null},
             );
-          } catch (e) {
+          } catch (e, stackTrace) {
             KAuthLogger.error(
               '로그인 콜백 실패',
               provider: provider.name,
               error: e,
+              stackTrace: stackTrace,
             );
+
+            final error = KAuthError.fromCode(
+              ErrorCodes.signInCallbackFailed,
+              originalError: e,
+            );
+            final failure = AuthResult.failure(
+              provider: provider,
+              errorMessage: error.message,
+              errorCode: error.code,
+              errorHint: error.hint,
+            );
+            _signInLock?.complete(failure);
+            _signInLock = null;
+            return failure;
           }
         }
+
+        _serverToken = serverToken;
+        _lastResult = result;
+        _emitAuthState(result.user);
 
         // 세션 저장
         await _saveSession(result);

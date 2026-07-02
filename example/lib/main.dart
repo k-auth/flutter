@@ -497,20 +497,21 @@ class TokenExpiryBanner extends StatelessWidget {
 /// ```dart
 /// final kAuth = await KAuth.init(
 ///   kakao: KakaoConfig(appKey: 'xxx'),
-///   onSignIn: (provider, tokens) async {
+///   onSignIn: (provider, tokens, user) async {
 ///     // 1. 백엔드에 토큰 전송하여 JWT 발급
 ///     final response = await http.post(
 ///       Uri.parse('https://your-api.com/auth/social'),
 ///       body: {
 ///         'provider': provider.name,
+///         'userId': user.id,
 ///         'accessToken': tokens.accessToken,
 ///         'idToken': tokens.idToken,
 ///       },
 ///     );
 ///
-///     // 2. JWT 저장
+///     // 2. JWT 반환 (KAuth.serverToken 및 세션에 저장)
 ///     final jwt = jsonDecode(response.body)['jwt'];
-///     await secureStorage.write(key: 'jwt', value: jwt);
+///     return jwt;
 ///   },
 ///   onSignOut: (provider) async {
 ///     // JWT 삭제
