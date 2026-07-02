@@ -28,7 +28,9 @@ result.fold(
 - **Korean Error Messages**: Human-readable Korean error messages with hints
 - **Functional Patterns**: `fold`, `when`, `onSuccess`, `onFailure` support
 - **Auto Login**: Built-in SecureStorage session persistence
-- **Auto Token Refresh**: Automatic token refresh on app resume (v0.5.6+)
+- **Session Snapshots**: `currentSession` and `sessionChanges` expose typed token/user state
+- **Setup CLI**: `dart run k_auth setup --dry-run|--apply|--json` previews or applies safe platform config changes
+- **Auto Token Refresh**: Automatic token refresh on app resume
 - **Official UI**: Design guideline compliant login buttons
 
 ## Provider Support
@@ -53,6 +55,7 @@ result.fold(
 - [PATTERNS.md](https://github.com/k-auth/flutter/blob/main/PATTERNS.md): Code patterns for AI tools
 - [Platform Setup](https://github.com/k-auth/flutter/blob/main/doc/SETUP.md): iOS/Android configuration
 - [Troubleshooting](https://github.com/k-auth/flutter/blob/main/doc/TROUBLESHOOTING.md): Common issues and solutions
+- [Integration Guide](https://github.com/k-auth/flutter/blob/main/doc/INTEGRATION.md): Dio and Riverpod examples
 
 ## Main Classes
 
@@ -90,6 +93,14 @@ KAuthBuilder(
   signedIn: (user) => HomeScreen(user: user),
   signedOut: () => LoginScreen(),
 )
+```
+
+### Session snapshot
+```dart
+final session = kAuth.currentSession;
+if (session?.hasServerToken == true) {
+  api.setBearerToken(session!.serverToken!);
+}
 ```
 
 ### Login Buttons

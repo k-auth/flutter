@@ -2,11 +2,11 @@ name: k_auth
 description: >-
   Social login SDK for Korean apps. Unified API for Kakao, Naver, Google, and Apple login.
   Standardized user info, Korean error messages, and official design guideline buttons.
-version: 0.8.4
+version: 0.8.5
 homepage: https://github.com/k-auth/flutter
 repository: https://github.com/k-auth/flutter
 issue_tracker: https://github.com/k-auth/flutter/issues
-documentation: https://github.com/k-auth/flutter#readme
+documentation: https://github.com/k-auth/flutter/tree/main/doc
 
 topics:
   - authentication

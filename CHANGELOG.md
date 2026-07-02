@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.5] - 2026-07-03
+
+### Added
+
+- **자동 설정 CLI**: `dart run k_auth setup` 추가
+  - `--dry-run`으로 Android/iOS 설정 변경 미리보기
+  - `--apply`로 안전하게 자동 수정 가능한 항목 적용
+  - `--json`으로 AI 에이전트와 CI에서 파싱하기 쉬운 결과 출력
+- **세션 스냅샷 API**: 현재 로그인 세션을 타입 안전하게 확인
+  - `KAuthSessionState`
+  - `kAuth.currentSession`
+  - `kAuth.sessionChanges`
+- **세션 복원 정책**: 저장된 세션 복원 조건을 명확하게 제어
+  - 만료 세션 복원 차단
+  - 오래된 세션 복원 차단
+  - 서버 토큰 필수 정책 지원
+
+### Changed
+
+- **setup CLI 입력 검증 강화**
+  - 지원하지 않는 `--platform`/`--providers` 값을 `ok: false`로 명확히 반환
+  - platform 오타가 Android+iOS 전체 적용으로 번지지 않도록 수정
+  - 설정 항목이 없는 platform/provider 조합을 빈 성공 결과로 처리하지 않음
+- **문서/패키징 polish**
+  - README에 자동 설정, 세션 스냅샷, 릴리즈 체크 흐름 보강
+  - pub.dev 패키지에 `doc/SETUP.md`, `doc/TROUBLESHOOTING.md`, `doc/INTEGRATION.md` 포함
+  - 내부 개발자 파일은 pub.dev 배포에서 제외
+
+### Fixed
+
+- `onSignIn` 콜백 실패 시 로그인 상태로 전환되지 않도록 안정성 강화
+- `authStateChanges`/`sessionChanges` 구독 직후 현재 상태를 먼저 방출하도록 정리
+
 ## [0.8.4] - 2026-03-22
 
 ### Changed

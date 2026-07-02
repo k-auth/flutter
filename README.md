@@ -22,8 +22,10 @@
   <a href="#설치">설치</a> •
   <a href="#빠른-시작">빠른 시작</a> •
   <a href="#provider-설정">Provider 설정</a> •
+  <a href="#릴리즈-체크">릴리즈 체크</a> •
   <a href="doc/SETUP.md">플랫폼 설정</a> •
-  <a href="doc/TROUBLESHOOTING.md">트러블슈팅</a>
+  <a href="doc/TROUBLESHOOTING.md">트러블슈팅</a> •
+  <a href="doc/INTEGRATION.md">통합 가이드</a>
 </p>
 
 <p align="center">
@@ -71,7 +73,7 @@
 flutter pub add k_auth
 ```
 
-### 설정 진단
+### 설정 진단과 자동 설정
 
 ```bash
 dart run k_auth
@@ -79,7 +81,7 @@ dart run k_auth
 
 현재 프로젝트의 설정 상태를 확인하고, 누락된 설정이 있으면 해결 방법을 안내합니다.
 
-자동 수정 가능한 Android/iOS 설정은 먼저 미리보기로 확인한 뒤 적용할 수 있습니다.
+자동 수정 가능한 Android/iOS 설정은 먼저 미리보기로 확인한 뒤 적용할 수 있습니다. 잘못된 `--platform`/`--providers` 값은 `ok: false`로 반환하므로 AI 에이전트나 CI에서도 안전하게 사용할 수 있습니다.
 
 ```bash
 dart run k_auth setup --dry-run \
@@ -98,6 +100,14 @@ dart run k_auth setup --apply \
   --naver-app-name YOUR_APP_NAME \
   --naver-url-scheme YOUR_URL_SCHEME
 ```
+
+자동화에서는 JSON 출력을 쓰세요.
+
+```bash
+dart run k_auth setup --dry-run --json
+```
+
+상세한 수동 설정은 [플랫폼 설정 가이드](doc/SETUP.md)를 참고하세요.
 
 ---
 
@@ -180,13 +190,18 @@ KAuthBuilder(
 `authStateChanges`는 구독 직후 현재 로그인 상태를 먼저 방출하므로,
 자동 로그인 복원 상태도 별도 `initialUser` 없이 바로 반영됩니다.
 
-서버 토큰까지 함께 필요하면 세션 스냅샷을 사용하세요.
+서버 토큰이나 저장 시점까지 함께 필요하면 세션 스냅샷을 사용하세요.
 
 ```dart
 final session = kAuth.currentSession;
 if (session?.hasServerToken == true) {
   api.setBearerToken(session!.serverToken!);
 }
+
+kAuth.sessionChanges.listen((session) {
+  if (session == null) return;
+  analytics.setUserId(session.user.id);
+});
 ```
 
 ### 4. UI 버튼
@@ -333,7 +348,7 @@ print(kAuth.serverToken);  // 백엔드에서 받은 JWT
 ### 토큰 갱신
 
 ```dart
-// 토큰 상태 확인 (v0.5.6+)
+// 토큰 상태 확인
 kAuth.isExpired         // 만료 여부
 kAuth.isExpiringSoon()  // 만료 임박 (기본 5분)
 kAuth.expiresAt         // 만료 시간 (DateTime?)
@@ -359,7 +374,7 @@ kAuth.email       // currentUser?.email
 kAuth.avatar      // currentUser?.avatar
 kAuth.isSignedIn  // 로그인 여부
 
-// 토큰 상태 (v0.5.6+)
+// 토큰 상태
 kAuth.isExpired         // 토큰 만료 여부
 kAuth.isExpiringSoon()  // 만료 임박 여부
 kAuth.expiresAt         // 토큰 만료 시간
@@ -425,6 +440,7 @@ final myUser = result.mapUser((user) => MyUser.from(user));
 
 | k_auth | kakao_flutter_sdk | flutter_naver_login | google_sign_in | sign_in_with_apple |
 |--------|-------------------|---------------------|----------------|--------------------|
+| 0.8.x  | 1.10.x            | 2.1.x               | 7.2.x          | 7.0.x              |
 | 0.7.x  | 1.10.x            | 2.1.x               | 7.2.x          | 7.0.x              |
 | 0.5.x  | 1.10.x            | 2.1.x               | 7.2.x          | 7.0.x              |
 
@@ -505,6 +521,20 @@ flutter run -t widgetbook/main.dart -d chrome
 
 ---
 
+## 릴리즈 체크
+
+배포 전에는 아래 순서로 확인합니다.
+
+```bash
+dart analyze
+flutter test
+flutter pub publish --dry-run
+```
+
+`publish --dry-run`은 실제로 배포될 파일 목록을 보여줍니다. K-Auth는 README에서 연결하는 `doc/*.md` 가이드와 AI 코드 생성을 돕는 `llms.txt`, `PATTERNS.md`를 함께 배포합니다.
+
+---
+
 ## 문서
 
 | 문서 | 설명 |
@@ -512,6 +542,7 @@ flutter run -t widgetbook/main.dart -d chrome
 | [PATTERNS.md](PATTERNS.md) | AI 코드 생성용 패턴 가이드 |
 | [doc/SETUP.md](doc/SETUP.md) | 플랫폼별 상세 설정 |
 | [doc/TROUBLESHOOTING.md](doc/TROUBLESHOOTING.md) | 문제 해결 가이드 |
+| [doc/INTEGRATION.md](doc/INTEGRATION.md) | Dio/Riverpod 통합 예제 |
 | [CHANGELOG.md](CHANGELOG.md) | 버전별 변경사항 |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 기여 가이드 |
 
