@@ -124,10 +124,11 @@ void main() {
 
         await Future.delayed(Duration.zero);
 
-        expect(events.length, 3);
-        expect(events[0]?.provider, AuthProvider.kakao);
-        expect(events[1]?.provider, AuthProvider.naver);
-        expect(events[2], isNull);
+        expect(events.length, 4);
+        expect(events[0], isNull);
+        expect(events[1]?.provider, AuthProvider.kakao);
+        expect(events[2]?.provider, AuthProvider.naver);
+        expect(events[3], isNull);
 
         await subscription.cancel();
       });

@@ -157,6 +157,9 @@ KAuthBuilder(
 )
 ```
 
+`authStateChanges`는 구독 직후 현재 로그인 상태를 먼저 방출하므로,
+자동 로그인 복원 상태도 별도 `initialUser` 없이 바로 반영됩니다.
+
 ### 4. UI 버튼
 
 ```dart

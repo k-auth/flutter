@@ -167,6 +167,107 @@ class SecureSessionStorage implements KAuthSessionStorage {
   }
 }
 
+/// 세션 복원 판단 결과
+class KAuthSessionRestoreDecision {
+  /// 복원 가능 여부
+  final bool allowed;
+
+  /// 복원을 거부한 이유
+  final String? reason;
+
+  const KAuthSessionRestoreDecision._({
+    required this.allowed,
+    this.reason,
+  });
+
+  /// 복원 허용
+  const KAuthSessionRestoreDecision.allowed() : this._(allowed: true);
+
+  /// 복원 거부
+  const KAuthSessionRestoreDecision.rejected(String reason)
+      : this._(allowed: false, reason: reason);
+}
+
+/// 저장된 세션을 복원할 때 적용할 안전 정책
+///
+/// 기본 정책은 다음을 막습니다:
+/// - 이미 만료된 provider 토큰
+/// - 너무 오래된 저장 세션 (기본 30일)
+/// - 서버 토큰 없이 복원되는 Apple 세션
+class KAuthSessionPolicy {
+  /// 세션 저장 후 복원을 허용할 최대 기간
+  ///
+  /// `null`이면 저장 기간을 검사하지 않습니다.
+  final Duration? maxAge;
+
+  /// 모든 복원 세션에 서버 토큰을 요구할지 여부
+  final bool requireServerToken;
+
+  /// 모든 복원 세션에 만료 시간을 요구할지 여부
+  final bool requireExpiresAt;
+
+  /// 서버 토큰 없이 복원하면 안 되는 Provider 목록
+  final Set<AuthProvider> providersRequiringServerToken;
+
+  const KAuthSessionPolicy({
+    this.maxAge = const Duration(days: 30),
+    this.requireServerToken = false,
+    this.requireExpiresAt = false,
+    this.providersRequiringServerToken = const {AuthProvider.apple},
+  });
+
+  /// 기본 복원 정책
+  static const defaults = KAuthSessionPolicy();
+
+  /// 서버 세션이 있는 경우만 복원하는 정책
+  static const serverSessionOnly = KAuthSessionPolicy(
+    requireServerToken: true,
+  );
+
+  /// 개발/데모용 느슨한 정책
+  static const permissive = KAuthSessionPolicy(
+    maxAge: null,
+    providersRequiringServerToken: {},
+  );
+
+  /// 세션이 복원 가능한지 판단
+  KAuthSessionRestoreDecision evaluate(
+    KAuthSession session, {
+    DateTime? now,
+  }) {
+    final clock = now ?? DateTime.now();
+
+    if (session.expiresAt != null && clock.isAfter(session.expiresAt!)) {
+      return const KAuthSessionRestoreDecision.rejected('expired');
+    }
+
+    if (maxAge != null && clock.difference(session.savedAt) > maxAge!) {
+      return const KAuthSessionRestoreDecision.rejected('too_old');
+    }
+
+    if (requireExpiresAt && session.expiresAt == null) {
+      return const KAuthSessionRestoreDecision.rejected('missing_expires_at');
+    }
+
+    final hasServerToken =
+        session.serverToken != null && session.serverToken!.isNotEmpty;
+    if (requireServerToken && !hasServerToken) {
+      return const KAuthSessionRestoreDecision.rejected(
+        'missing_server_token',
+      );
+    }
+
+    if (providersRequiringServerToken.contains(session.provider) &&
+        !hasServerToken) {
+      return KAuthSessionRestoreDecision.rejected(
+        '${session.provider.name}_requires_server_token',
+      );
+    }
+
+    return const KAuthSessionRestoreDecision.allowed();
+  }
+}
+
 /// 저장된 세션 데이터
 class KAuthSession {
   /// Provider

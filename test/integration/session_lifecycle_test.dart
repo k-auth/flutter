@@ -100,9 +100,10 @@ void main() {
 
         // 스트림 이벤트 확인
         await Future.delayed(Duration.zero);
-        expect(events.length, 2);
-        expect(events[0]?.id, 'mock_user_id');
-        expect(events[1], isNull);
+        expect(events.length, 3);
+        expect(events[0], isNull);
+        expect(events[1]?.id, 'mock_user_id');
+        expect(events[2], isNull);
 
         await subscription.cancel();
       });

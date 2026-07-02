@@ -131,6 +131,7 @@ class NaverProvider implements BaseAuthProvider {
       provider: AuthProvider.naver,
       user: KAuthUser.fromNaver(rawData),
       accessToken: token.accessToken,
+      refreshToken: token.refreshToken.isNotEmpty ? token.refreshToken : null,
       expiresAt: expiresAt,
       rawData: rawData,
     );

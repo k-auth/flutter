@@ -961,7 +961,7 @@ void main() {
       expect(kAuth.isSignedIn, false);
     });
 
-    test('authStateChanges 스트림이 상태 변화를 방출한다', () async {
+    test('authStateChanges 스트림이 현재 상태와 상태 변화를 방출한다', () async {
       kAuth.setProviderForTesting(AuthProvider.kakao, mockKakao);
 
       final events = <KAuthUser?>[];
@@ -975,9 +975,10 @@ void main() {
       await Future.delayed(const Duration(milliseconds: 100));
       await subscription.cancel();
 
-      expect(events.length, 2);
-      expect(events[0]?.id, 'mock_user_id'); // 로그인
-      expect(events[1], isNull); // 로그아웃
+      expect(events.length, 3);
+      expect(events[0], isNull); // 현재 상태
+      expect(events[1]?.id, 'mock_user_id'); // 로그인
+      expect(events[2], isNull); // 로그아웃
     });
 
     test('onSignIn 콜백이 호출된다', () async {
@@ -1000,6 +1001,34 @@ void main() {
       expect(capturedUser?.id, 'mock_user_id');
       expect(kAuthWithCallback.serverToken, 'server_jwt_token');
 
+      kAuthWithCallback.dispose();
+    });
+
+    test('onSignIn 콜백 실패 시 로그인 상태로 전환하지 않는다', () async {
+      final kAuthWithCallback = KAuth(
+        config: KAuthConfig(kakao: KakaoConfig(appKey: 'key')),
+        onSignIn: (provider, tokens, user) async {
+          throw Exception('server failed');
+        },
+      );
+      kAuthWithCallback.setProviderForTesting(AuthProvider.kakao, mockKakao);
+
+      final events = <KAuthUser?>[];
+      final subscription =
+          kAuthWithCallback.authStateChanges.listen(events.add);
+
+      final result = await kAuthWithCallback.signIn(AuthProvider.kakao);
+      await Future.delayed(const Duration(milliseconds: 20));
+
+      expect(result.success, false);
+      expect(result.errorCode, ErrorCodes.signInCallbackFailed);
+      expect(kAuthWithCallback.currentUser, isNull);
+      expect(kAuthWithCallback.isSignedIn, false);
+      expect(kAuthWithCallback.serverToken, isNull);
+      expect(events.length, 1);
+      expect(events.single, isNull);
+
+      await subscription.cancel();
       kAuthWithCallback.dispose();
     });
 
@@ -1744,6 +1773,60 @@ void main() {
       expect(expiredSession.isExpired, true);
       expect(validSession.isExpired, false);
       expect(noExpirySession.isExpired, false);
+    });
+
+    test('기본 세션 정책은 서버 토큰 없는 Apple 세션 복원을 거부한다', () {
+      final session = KAuthSession(
+        provider: AuthProvider.apple,
+        user: KAuthUser(id: 'apple-user', provider: AuthProvider.apple),
+        savedAt: DateTime.now(),
+      );
+
+      final decision = KAuthSessionPolicy.defaults.evaluate(session);
+
+      expect(decision.allowed, false);
+      expect(decision.reason, 'apple_requires_server_token');
+    });
+
+    test('세션 정책은 오래된 세션 복원을 거부한다', () {
+      final session = KAuthSession(
+        provider: AuthProvider.kakao,
+        user: KAuthUser(id: '1', provider: AuthProvider.kakao),
+        savedAt: DateTime(2025, 1, 1),
+      );
+
+      final decision = const KAuthSessionPolicy(
+        maxAge: Duration(days: 7),
+      ).evaluate(session, now: DateTime(2025, 1, 10));
+
+      expect(decision.allowed, false);
+      expect(decision.reason, 'too_old');
+    });
+
+    test('serverSessionOnly 정책은 서버 토큰이 있는 세션만 복원한다', () {
+      final user = KAuthUser(id: '1', provider: AuthProvider.kakao);
+      final withoutServerToken = KAuthSession(
+        provider: AuthProvider.kakao,
+        user: user,
+        savedAt: DateTime.now(),
+      );
+      final withServerToken = KAuthSession(
+        provider: AuthProvider.kakao,
+        user: user,
+        serverToken: 'server-token',
+        savedAt: DateTime.now(),
+      );
+
+      expect(
+        KAuthSessionPolicy.serverSessionOnly
+            .evaluate(withoutServerToken)
+            .allowed,
+        false,
+      );
+      expect(
+        KAuthSessionPolicy.serverSessionOnly.evaluate(withServerToken).allowed,
+        true,
+      );
     });
 
     test('실패한 AuthResult에서 세션 생성 시 예외를 던진다', () {

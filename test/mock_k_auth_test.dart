@@ -106,8 +106,9 @@ void main() {
         await mockKAuth.signIn(AuthProvider.apple);
         await Future.delayed(Duration.zero);
 
-        expect(states.length, 1);
-        expect(states.first?.id, 'stream_test');
+        expect(states.length, 2);
+        expect(states.first, isNull);
+        expect(states.last?.id, 'stream_test');
 
         await subscription.cancel();
       });
@@ -297,8 +298,9 @@ void main() {
         mockKAuth.simulateAuthStateChange(user);
         await Future.delayed(Duration.zero);
 
-        expect(states.length, 1);
-        expect(states.first?.id, 'state_change');
+        expect(states.length, 2);
+        expect(states.first, isNull);
+        expect(states.last?.id, 'state_change');
         expect(mockKAuth.currentUser?.id, 'state_change');
 
         await subscription.cancel();
