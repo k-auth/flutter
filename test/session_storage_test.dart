@@ -186,6 +186,32 @@ void main() {
       expect(decoded.accessToken, session.accessToken);
     });
 
+    test('toSessionState가 저장 세션을 스냅샷으로 변환한다', () {
+      final user = KAuthUser(id: '123', provider: AuthProvider.google);
+      final savedAt = DateTime(2025, 1, 1);
+      final session = KAuthSession(
+        provider: AuthProvider.google,
+        user: user,
+        accessToken: 'access',
+        refreshToken: 'refresh',
+        idToken: 'id-token',
+        serverToken: 'server-token',
+        expiresAt: DateTime(2025, 12, 31),
+        savedAt: savedAt,
+      );
+
+      final state = session.toSessionState();
+
+      expect(state.provider, AuthProvider.google);
+      expect(state.user, user);
+      expect(state.accessToken, 'access');
+      expect(state.refreshToken, 'refresh');
+      expect(state.idToken, 'id-token');
+      expect(state.serverToken, 'server-token');
+      expect(state.savedAt, savedAt);
+      expect(state.hasServerToken, true);
+    });
+
     test('toString이 올바른 형식을 반환한다', () {
       final user = KAuthUser(id: '123', provider: AuthProvider.kakao);
       final session = KAuthSession(

@@ -363,6 +363,20 @@ class KAuthSession {
     );
   }
 
+  /// 현재 세션 스냅샷으로 변환
+  KAuthSessionState toSessionState() {
+    return KAuthSessionState(
+      provider: provider,
+      user: user,
+      accessToken: accessToken,
+      refreshToken: refreshToken,
+      idToken: idToken,
+      expiresAt: expiresAt,
+      serverToken: serverToken,
+      savedAt: savedAt,
+    );
+  }
+
   /// JSON 문자열로 인코딩
   String encode() => jsonEncode(toJson());
 

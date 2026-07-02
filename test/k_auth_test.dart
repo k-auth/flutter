@@ -838,6 +838,21 @@ void main() {
       expect(mockKakao.signInCalled, true);
     });
 
+    test('signIn이 성공하면 currentSession이 설정된다', () async {
+      kAuth.setProviderForTesting(AuthProvider.kakao, mockKakao);
+
+      await kAuth.signIn(AuthProvider.kakao);
+
+      final session = kAuth.currentSession;
+      expect(session, isNotNull);
+      expect(session!.provider, AuthProvider.kakao);
+      expect(session.user.id, 'mock_user_id');
+      expect(session.accessToken, 'mock_access_token');
+      expect(session.refreshToken, 'mock_refresh_token');
+      expect(session.serverToken, isNull);
+      expect(session.hasServerToken, false);
+    });
+
     test('signIn 실패 시 currentUser가 null이다', () async {
       mockKakao.signInResult = AuthResult.failure(
         provider: AuthProvider.kakao,
@@ -981,6 +996,26 @@ void main() {
       expect(events[2], isNull); // 로그아웃
     });
 
+    test('sessionChanges 스트림이 현재 세션과 세션 변화를 방출한다', () async {
+      kAuth.setProviderForTesting(AuthProvider.kakao, mockKakao);
+
+      final events = <KAuthSessionState?>[];
+      final subscription = kAuth.sessionChanges.listen(events.add);
+
+      await kAuth.signIn(AuthProvider.kakao);
+      await kAuth.signOut();
+
+      await Future.delayed(const Duration(milliseconds: 100));
+      await subscription.cancel();
+
+      expect(events.length, 3);
+      expect(events[0], isNull);
+      expect(events[1]?.provider, AuthProvider.kakao);
+      expect(events[1]?.user.id, 'mock_user_id');
+      expect(events[1]?.accessToken, 'mock_access_token');
+      expect(events[2], isNull);
+    });
+
     test('onSignIn 콜백이 호출된다', () async {
       AuthProvider? capturedProvider;
       KAuthUser? capturedUser;
@@ -1000,6 +1035,8 @@ void main() {
       expect(capturedProvider, AuthProvider.kakao);
       expect(capturedUser?.id, 'mock_user_id');
       expect(kAuthWithCallback.serverToken, 'server_jwt_token');
+      expect(kAuthWithCallback.currentSession?.serverToken, 'server_jwt_token');
+      expect(kAuthWithCallback.currentSession?.hasServerToken, true);
 
       kAuthWithCallback.dispose();
     });
